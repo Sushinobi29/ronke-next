@@ -394,7 +394,9 @@ export const BASE_POOL: QuestDef[] = [
     id: "social.shout",
     title: "Spread the word",
     task: "Post about Ronke Quest on X, tagging @RonkeOnRon",
-    note: "Your own words — the sign-up post does not count for this",
+    // The 280 is not pedantry: X hands the free endpoints only that much of a
+    // long post, so a tag below the cut cannot be seen from here.
+    note: "Your own words — the sign-up post does not count, and on a long post the tag has to be in the first 280 characters",
     ask: {
       all: ["@RonkeOnRon"],
       any: ["Ronke Quest", "Ronkeverse", "$RONKE"],

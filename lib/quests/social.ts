@@ -90,6 +90,39 @@ export function postIdOf(raw: string): string | null {
 }
 
 /**
+ * Whether a post is one of X's long posts.
+ *
+ * X serves the free endpoints — oEmbed included — only the first 280
+ * characters of a long post, cut mid-sentence with an ellipsis. Everything
+ * after that is invisible to us, so a player who writes four paragraphs and
+ * puts the tag at the bottom gets told their post "is missing @RonkeOnRon"
+ * when it is right there. That reads as the board calling them a liar, and it
+ * is the board's blind spot, not their mistake.
+ *
+ * The syndication endpoint the embed widget itself uses will not hand over the
+ * rest of the text, but it does say whether there is more, which is enough to
+ * answer the player honestly. Only ever called once a check has already
+ * failed, so the ordinary path pays nothing for it, and a failure here leaves
+ * the plain message rather than taking the verification down.
+ */
+const SYNDICATION = "https://cdn.syndication.twimg.com/tweet-result";
+
+async function isLongPost(id: string): Promise<boolean> {
+  try {
+    const token = ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, "");
+    const res = await fetch(`${SYNDICATION}?id=${encodeURIComponent(id)}&token=${token}&lang=en`, {
+      headers: { "User-Agent": "RonkeQuest/1.0" },
+      cache: "no-store",
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { note_tweet?: unknown };
+    return Boolean(data?.note_tweet);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * When a post was written, from its own id.
  *
  * X ids are snowflakes: the top 41 bits are milliseconds since November 2010.
@@ -259,9 +292,14 @@ export async function verifyDailyPost(
   }
   const missing = missingFrom(found.text, ask);
   if (missing.length) {
+    // Before telling someone their tag is absent, check we were shown the
+    // whole post.
+    const long = found.id ? await isLongPost(found.id) : false;
     return {
       ok: false,
-      reason: `That post is missing ${missing.join(", and ")}.`,
+      reason: long
+        ? `X only shows us the first 280 characters of a long post, and ${missing.join(", and ")} is not in them. Put it near the top of the post.`
+        : `That post is missing ${missing.join(", and ")}.`,
       handle: found.handle,
     };
   }
