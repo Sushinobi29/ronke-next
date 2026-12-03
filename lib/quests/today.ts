@@ -1020,6 +1020,30 @@ let inflight: Promise<void> | null = null;
 const WRITER_GRACE_MS = 6 * 60_000;
 
 /**
+ * Whether this deployment is the one that publishes the day.
+ *
+ * There is no lock and no election. The day's state is written with a plain
+ * overwrite, so exactly one deployment may hold the job, and two writers
+ * would each lay their own partial read of the day over the other's.
+ *
+ * Unset, this falls back to the old rule — production on Vercel and nowhere
+ * else — so a deploy that forgets the variable behaves exactly as it did
+ * before, rather than quietly standing the writer down. That failure is the
+ * dangerous one: from the outside it looks like a board that lost everyone's
+ * progress, and nothing logs it.
+ *
+ * Set QUEST_WRITER=1 on the single deployment that should walk the chain, and
+ * 0 everywhere else. Hand the job over in that order — off at the old writer
+ * first, then on at the new one. A gap with no writer heals itself on the
+ * next pass; an overlap with two does not.
+ */
+export function isWriter(): boolean {
+  const flag = process.env.QUEST_WRITER?.trim();
+  if (flag) return flag === "1" || flag === "true";
+  return process.env.VERCEL_ENV === "production";
+}
+
+/**
  * The day as it stands.
  *
  * Who does the reading matters more than it looks. Every instance keeps its
@@ -1095,7 +1119,7 @@ export async function getToday(force = false, work = false): Promise<TodayState>
          */
         // Nothing read means nothing worth handing on: publishing an empty
         // day would tell every reader the board is empty.
-        if (work && state && state.at > 0 && process.env.VERCEL_ENV === "production") {
+        if (work && state && state.at > 0 && isWriter()) {
           await writeDayState(day, handover(state));
         }
       })
