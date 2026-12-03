@@ -1,0 +1,18 @@
+# Build context: keep it to what the image actually needs. Sync the source
+# with git-tracked files only, so the box builds what Vercel builds.
+.git
+.github
+node_modules
+.next
+out
+coverage
+*.log
+.env
+.env.*
+.vercel
+tsconfig.tsbuildinfo
+Dockerfile
+package-lock.json
+.dockerignore
+README.md
+CLAUDE.md
